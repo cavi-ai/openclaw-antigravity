@@ -11,14 +11,11 @@
     "llm"
   ],
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/cavi-ai/openclaw-antigravity.git"
-  },
   "bugs": {
-    "url": "https://github.com/cavi-ai/openclaw-antigravity/issues"
+    "url": "https://cavi-ai.xyz/about/",
+    "email": "zigzagzig@agentmail.to"
   },
-  "homepage": "https://github.com/cavi-ai/openclaw-antigravity#readme",
+  "homepage": "https://cavi-ai.xyz/products/antigravity/",
   "publishConfig": {
     "access": "public"
   },
