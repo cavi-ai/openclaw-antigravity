@@ -35,7 +35,8 @@ jobs:
   publish:
     permissions:
       contents: write
-    runs-on: linux-x64
+      id-token: write
+    runs-on: ubuntu-latest
     env:
       DRY_RUN: ${{ inputs.dry_run || 'false' }}
     steps:
@@ -103,16 +104,14 @@ jobs:
           npm pack --dry-run
           npm run docs:test
 
+      # Match the other CAVI npm packages: GitHub's OIDC token is exchanged for
+      # a short-lived npm publishing credential, so no registry token is stored.
       - name: Publish package
         if: ${{ github.event_name == 'release' }}
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
-            echo "::error::NPM_TOKEN is required"
-            exit 1
-          fi
+          npm install -g npm@11
           PKG_VERSION="$(node -p "require('./package.json').version")"
           if [[ "$RELEASE_TAG" != "v${PKG_VERSION}" ]]; then
             echo "::error::release tag ${RELEASE_TAG} does not match package version ${PKG_VERSION}"
@@ -121,7 +120,7 @@ jobs:
           if npm view "@cavi-ai/antigravity@${PKG_VERSION}" version >/dev/null 2>&1; then
             echo "::notice::@cavi-ai/antigravity@${PKG_VERSION} is already published; skipping"
           else
-            npm publish --access public
+            npm publish --access public --provenance
           fi
 
       - name: Build and verify release artifact
@@ -146,9 +145,8 @@ jobs:
             echo "envelope=$envelope"
           } >> "$GITHUB_OUTPUT"
 
-      # Asset upload and the cavi-home dispatch still use the GitHub CLI.
       - name: Upload immutable release assets
-        if: ${{ env.DRY_RUN != 'true' && vars.RELEASE_AUTOMATION == 'true' }}
+        if: ${{ env.DRY_RUN != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
@@ -182,7 +180,7 @@ jobs:
           fi
 
       - name: Dispatch verified release to cavi-home
-        if: ${{ env.DRY_RUN != 'true' && vars.RELEASE_AUTOMATION == 'true' }}
+        if: ${{ env.DRY_RUN != 'true' }}
         env:
           GH_TOKEN: ${{ secrets.CONSUMER_DISPATCH_TOKEN }}
           ENVELOPE: ${{ steps.artifact.outputs.envelope }}
@@ -199,8 +197,7 @@ jobs:
   # is only accepted for workflow_dispatch, which this job does not run.
   clawhub:
     needs: publish
-    # The ClawHub publish is a reusable workflow hosted on GitHub.
-    if: ${{ github.event_name == 'release' && vars.RELEASE_AUTOMATION == 'true' }}
+    if: ${{ github.event_name == 'release' }}
     permissions:
       actions: read
       contents: read
